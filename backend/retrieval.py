@@ -3,8 +3,9 @@ import logging
 from functools import lru_cache
 
 import numpy as np
-from sentence_transformers import SentenceTransformer, CrossEncoder
+from sentence_transformers import CrossEncoder
 
+from backend.embeddings import load_embedding_model
 from backend.vector_store import collection
 
 logger = logging.getLogger(__name__)
@@ -13,14 +14,6 @@ logger = logging.getLogger(__name__)
 # ==================================================
 # 1. LAZY LOAD MODELS
 # ==================================================
-
-@lru_cache(maxsize=1)
-def load_embedding_model():
-    logger.info("Loading embedding model...")
-    model = SentenceTransformer("all-MiniLM-L6-v2")
-    logger.info("Embedding model loaded successfully!")
-    return model
-
 
 @lru_cache(maxsize=1)
 def load_reranker():

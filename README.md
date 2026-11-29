@@ -212,27 +212,10 @@ GEMINI_API_KEY=your_gemini_api_key
 
 Never commit your API key or `.env` file to GitHub.
 
-### 5. Start the FastAPI backend
+### 5. Start the app
 
-```bash
-uvicorn backend.api:app --reload
-```
-
-Backend API:
-
-```text
-http://127.0.0.1:8000
-```
-
-Swagger documentation:
-
-```text
-http://127.0.0.1:8000/docs
-```
-
-### 6. Start the Streamlit frontend
-
-Open a second terminal, activate the virtual environment, and run:
+The Streamlit app runs the document-processing code directly, so a separate
+FastAPI server is not required for the web interface.
 
 ```bash
 streamlit run frontend/app.py
@@ -244,51 +227,35 @@ Frontend:
 http://localhost:8501
 ```
 
+To run the standalone API separately for development, start it with:
+
+```bash
+uvicorn backend.api:app --reload
+```
+
 ---
 
-## ☁️ Deploy Frontend on Streamlit Community Cloud
+## ☁️ Deploy the single app on Streamlit Community Cloud
 
-The Streamlit UI can be deployed on **Streamlit Community Cloud**, but the **FastAPI backend must be deployed separately** (Render/Railway/Fly.io/etc.). The Streamlit app only calls the backend over HTTP; it does not run the RAG pipeline itself.
+This version runs the Streamlit UI and document-processing pipeline in one
+app; it does not require a separate backend host.
 
-### 1. Deploy the backend first
+1. Push this repository to GitHub and sign in at
+   [Streamlit Community Cloud](https://share.streamlit.io/).
+2. Choose **Create app**, then select this repository and the branch to deploy.
+3. Set **Main file path** to `frontend/app.py`.
+4. In **App settings → Secrets**, add:
 
-Deploy the FastAPI service and make sure it is publicly reachable. The frontend needs the backend base URL, for example:
+   ```toml
+   GEMINI_API_KEY = "your_gemini_api_key"
+   ```
 
-```text
-https://your-backend.example.com
-```
+5. Deploy. The dependencies are listed in `frontend/requirements.txt`.
 
-### 2. Push this repo to GitHub
-
-Streamlit Community Cloud deploys from a GitHub repository.
-
-### 3. Create a Streamlit app
-
-In Streamlit Community Cloud:
-
-- **Repository:** `shivani-tomar10/DocuMind-AI`
-- **Branch:** your deployment branch
-- **Main file path:** `frontend/app.py`
-
-### 4. Configure the backend URL secret
-
-Add this in **App settings > Secrets**:
-
-```toml
-API_URL = "https://your-backend.example.com"
-```
-
-You can also use an `API_URL` environment variable. For local development, copy `.streamlit/secrets.toml.example` to `.streamlit/secrets.toml` and set your backend URL; do not commit `secrets.toml`.
-
-### 5. Frontend dependencies
-
-`frontend/requirements.txt` contains the minimal dependencies needed by the Streamlit UI (`streamlit`, `requests`). If Streamlit Cloud asks for dependency installation, use this file for the frontend app.
-
-### Important limitations
-
-- **Backend required:** this Streamlit app will show a backend connection error until `API_URL` points to a running FastAPI backend.
-- **No persistent app state across Streamlit restarts:** uploaded document selections/chat state are kept in Streamlit session state.
-- **Backend storage matters:** the backend currently stores uploads in `data/uploads` and vectors in `data/chroma_db`; deploy the backend on a platform with persistent storage or migrate to managed storage/vector services.
+**Limitations:** Free hosting may restart and clear uploaded PDFs and ChromaDB
+data. Do not upload sensitive documents. Cross-encoder reranking is disabled
+in the single-app path to reduce memory use, but loading the embedding model
+may still exceed the free service's available memory.
 
 ---
 

@@ -1,29 +1,8 @@
 
 import os
 
-import requests
 import streamlit as st
-
-
-# ================================================
-# BACKEND CONFIGURATION
-# ================================================
-
-def get_api_url():
-    """Resolve the backend API URL from environment or Streamlit secrets."""
-
-    url = os.getenv("API_URL")
-
-    if not url:
-        try:
-            url = st.secrets.get("API_URL")
-        except Exception:
-            url = None
-
-    return (url or "http://127.0.0.1:8000").rstrip("/")
-
-
-API_URL = get_api_url()
+from dotenv import load_dotenv
 
 
 # ================================================
@@ -35,6 +14,12 @@ st.set_page_config(
     page_icon="📚",
     layout="wide"
 )
+
+load_dotenv()
+if not os.getenv("GEMINI_API_KEY"):
+    os.environ["GEMINI_API_KEY"] = st.secrets["GEMINI_API_KEY"]
+
+from backend.services import DocumentServiceError, ask_document, upload_document
 
 
 # ================================================
@@ -133,67 +118,22 @@ with st.sidebar:
             for index, uploaded_file in enumerate(uploaded_files):
 
                 try:
-
-                    files = {
-                        "file": (
-                            uploaded_file.name,
-                            uploaded_file.getvalue(),
-                            "application/pdf"
-                        )
-                    }
-
                     with st.spinner(
                         f"Processing {uploaded_file.name}..."
                     ):
-
-                        response = requests.post(
-                            f"{API_URL}/upload",
-                            files=files,
-                            timeout=300
+                        result = upload_document(
+                            uploaded_file.name,
+                            uploaded_file.getvalue(),
                         )
 
-                    if response.ok:
-
-                        result = response.json()
-
-                        filename = result["filename"]
-
-                        st.success(
-                            f"Uploaded: {filename}"
-                        )
-
-                        if (
-                            filename
-                            not in st.session_state.uploaded_documents
-                        ):
-
-                            st.session_state.uploaded_documents.append(
-                                filename
-                            )
-
-                        successful_uploads += 1
-
-                    else:
-
-                        try:
-
-                            error_message = response.json().get(
-                                "detail",
-                                response.text
-                            )
-
-                        except ValueError:
-
-                            error_message = response.text
-
-                        st.error(
-                            f"{uploaded_file.name}: {error_message}"
-                        )
-
-                except requests.RequestException as error:
-
+                    filename = result["filename"]
+                    st.success(f"Uploaded: {filename}")
+                    if filename not in st.session_state.uploaded_documents:
+                        st.session_state.uploaded_documents.append(filename)
+                    successful_uploads += 1
+                except DocumentServiceError as error:
                     st.error(
-                        f"Upload failed for {uploaded_file.name}: {error}"
+                        f"{uploaded_file.name}: {error.detail}"
                     )
 
                 progress.progress(
@@ -296,42 +236,7 @@ with st.sidebar:
 
         st.rerun()
 
-    st.caption(
-        "Powered by FastAPI • ChromaDB • Gemini"
-    )
-
-    st.caption(f"Backend: {API_URL}")
-
-
-# ================================================
-# BACKEND HEALTH CHECK
-# ================================================
-
-try:
-
-    health_response = requests.get(
-        f"{API_URL}/",
-        timeout=5
-    )
-
-    if health_response.ok:
-
-        st.success(
-            "Backend connected successfully."
-        )
-
-    else:
-
-        st.warning(
-            "Backend is responding with an error."
-        )
-
-except requests.RequestException:
-
-    st.error(
-        "Backend is not connected. "
-        "Please check that FastAPI is running."
-    )
+    st.caption("Powered by Streamlit • ChromaDB • Gemini")
 
 
 # ================================================
@@ -413,73 +318,28 @@ if question:
         ):
 
             try:
-
-                response = requests.post(
-                    f"{API_URL}/ask",
-                    json={
-                        "question": question,
-                        "selected_document": selected_document
-                    },
-                    timeout=300
+                result = ask_document(
+                    question,
+                    selected_document,
                 )
 
-                if response.ok:
-
-                    result = response.json()
-
-                    answer = result["answer"]
-
-                    sources = result.get("sources", [])
-
-                    st.markdown(answer)
-
-                    # DISPLAY SOURCES
-
-                    if sources:
-
-                        with st.expander("📌 View Sources"):
-
-                            for source in sources:
-
-                                st.write(
-                                    f"📄 {source['source']} "
-                                    f"| Page {source['page_number']}"
-                                )
-
-                    else:
-
-                        st.info(
-                            "No source metadata was returned."
-                        )
-
-                    # SAVE ASSISTANT RESPONSE
-
-                    st.session_state.messages.append({
-                        "role": "assistant",
-                        "content": answer,
-                        "sources": sources
-                    })
-
+                answer = result["answer"]
+                sources = result.get("sources", [])
+                st.markdown(answer)
+                if sources:
+                    with st.expander("📌 View Sources"):
+                        for source in sources:
+                            st.write(
+                                f"📄 {source['source']} "
+                                f"| Page {source['page_number']}"
+                            )
                 else:
+                    st.info("No source metadata was returned.")
 
-                    try:
-
-                        error_message = response.json().get(
-                            "detail",
-                            response.text
-                        )
-
-                    except ValueError:
-
-                        error_message = response.text
-
-                    st.error(
-                        f"API Error {response.status_code}: "
-                        f"{error_message}"
-                    )
-
-            except requests.RequestException as error:
-
-                st.error(
-                    f"Could not connect to the backend: {error}"
-                )
+                st.session_state.messages.append({
+                    "role": "assistant",
+                    "content": answer,
+                    "sources": sources,
+                })
+            except DocumentServiceError as error:
+                st.error(error.detail)
