@@ -1,4 +1,6 @@
 
+import os
+
 import requests
 import streamlit as st
 
@@ -7,7 +9,21 @@ import streamlit as st
 # BACKEND CONFIGURATION
 # ================================================
 
-API_URL = "http://127.0.0.1:8000"
+def get_api_url():
+    """Resolve the backend API URL from environment or Streamlit secrets."""
+
+    url = os.getenv("API_URL")
+
+    if not url:
+        try:
+            url = st.secrets.get("API_URL")
+        except Exception:
+            url = None
+
+    return (url or "http://127.0.0.1:8000").rstrip("/")
+
+
+API_URL = get_api_url()
 
 
 # ================================================
@@ -283,6 +299,8 @@ with st.sidebar:
     st.caption(
         "Powered by FastAPI • ChromaDB • Gemini"
     )
+
+    st.caption(f"Backend: {API_URL}")
 
 
 # ================================================

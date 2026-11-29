@@ -246,6 +246,52 @@ http://localhost:8501
 
 ---
 
+## ☁️ Deploy Frontend on Streamlit Community Cloud
+
+The Streamlit UI can be deployed on **Streamlit Community Cloud**, but the **FastAPI backend must be deployed separately** (Render/Railway/Fly.io/etc.). The Streamlit app only calls the backend over HTTP; it does not run the RAG pipeline itself.
+
+### 1. Deploy the backend first
+
+Deploy the FastAPI service and make sure it is publicly reachable. The frontend needs the backend base URL, for example:
+
+```text
+https://your-backend.example.com
+```
+
+### 2. Push this repo to GitHub
+
+Streamlit Community Cloud deploys from a GitHub repository.
+
+### 3. Create a Streamlit app
+
+In Streamlit Community Cloud:
+
+- **Repository:** `shivani-tomar10/DocuMind-AI`
+- **Branch:** your deployment branch
+- **Main file path:** `frontend/app.py`
+
+### 4. Configure the backend URL secret
+
+Add this in **App settings > Secrets**:
+
+```toml
+API_URL = "https://your-backend.example.com"
+```
+
+You can also use an `API_URL` environment variable. For local development, copy `.streamlit/secrets.toml.example` to `.streamlit/secrets.toml` and set your backend URL; do not commit `secrets.toml`.
+
+### 5. Frontend dependencies
+
+`frontend/requirements.txt` contains the minimal dependencies needed by the Streamlit UI (`streamlit`, `requests`). If Streamlit Cloud asks for dependency installation, use this file for the frontend app.
+
+### Important limitations
+
+- **Backend required:** this Streamlit app will show a backend connection error until `API_URL` points to a running FastAPI backend.
+- **No persistent app state across Streamlit restarts:** uploaded document selections/chat state are kept in Streamlit session state.
+- **Backend storage matters:** the backend currently stores uploads in `data/uploads` and vectors in `data/chroma_db`; deploy the backend on a platform with persistent storage or migrate to managed storage/vector services.
+
+---
+
 ## 🔌 API Endpoints
 
 | Method | Endpoint | Description |
