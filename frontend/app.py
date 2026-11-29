@@ -1,5 +1,7 @@
 
 import os
+import sys
+from pathlib import Path
 
 import streamlit as st
 from dotenv import load_dotenv
@@ -18,6 +20,10 @@ st.set_page_config(
 load_dotenv()
 if not os.getenv("GEMINI_API_KEY"):
     os.environ["GEMINI_API_KEY"] = st.secrets["GEMINI_API_KEY"]
+
+project_root = str(Path(__file__).resolve().parents[1])
+if project_root not in sys.path:
+    sys.path.insert(0, project_root)
 
 from backend.services import DocumentServiceError, ask_document, upload_document
 
